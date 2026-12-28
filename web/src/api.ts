@@ -26,7 +26,7 @@ export type AuthStatus = {
 };
 export type Settings = { schedulerEnabled: boolean; fullSyncCron: string; playsPollCron: string };
 export type DashboardData = {
-  counts: { playlists: number; tracks: number; plays: number; liked: number };
+  counts: { playlists: number; tracks: number; plays: number; liked: number; savedAlbums: number };
   lastFullSync: SyncRun | null;
   lastPlaysPoll: SyncRun | null;
 };

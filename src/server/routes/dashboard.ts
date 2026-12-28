@@ -11,7 +11,8 @@ dashboardRouter.get('/', (_req, res) => {
         (SELECT COUNT(*) FROM playlists WHERE is_liked_songs = 0) AS playlists,
         (SELECT COUNT(*) FROM tracks) AS tracks,
         (SELECT COUNT(*) FROM play_events) AS plays,
-        (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = '__liked__') AS liked`
+        (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = '__liked__') AS liked,
+        (SELECT COUNT(*) FROM saved_albums) AS savedAlbums`
     )
     .get();
 

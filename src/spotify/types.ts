@@ -1,6 +1,14 @@
 export type SpotifyArtist = { id: string; name: string };
 
-export type SpotifyAlbum = { id: string; name: string };
+export type SpotifyAlbum = {
+  id: string | null;
+  name: string;
+  artists?: SpotifyArtist[];
+  album_type?: string;
+  total_tracks?: number;
+  /** YYYY, YYYY-MM or YYYY-MM-DD, depending on what Spotify knows. */
+  release_date?: string;
+};
 
 export type SpotifyTrack = {
   id: string | null;
@@ -41,6 +49,11 @@ export type SpotifyPlaylistTrackItem = {
 export type SpotifySavedTrackItem = {
   added_at: string;
   track: SpotifyTrack;
+};
+
+export type SpotifySavedAlbumItem = {
+  added_at: string;
+  album: SpotifyAlbum;
 };
 
 export type SpotifyPlayHistoryItem = {

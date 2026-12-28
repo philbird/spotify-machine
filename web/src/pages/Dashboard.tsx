@@ -166,6 +166,10 @@ export function Dashboard() {
           <div className="metric-label">Liked songs</div>
         </div>
         <div className="card">
+          <div className="metric">{data?.counts.savedAlbums ?? '—'}</div>
+          <div className="metric-label">Saved albums</div>
+        </div>
+        <div className="card">
           <div className="metric">{data?.counts.tracks ?? '—'}</div>
           <div className="metric-label">Unique tracks</div>
         </div>

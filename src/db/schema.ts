@@ -35,7 +35,22 @@ CREATE TABLE IF NOT EXISTS tracks (
   explicit INTEGER,
   popularity INTEGER,
   preview_url TEXT,
-  spotify_uri TEXT
+  spotify_uri TEXT,
+  album_id TEXT
+);
+
+CREATE TABLE IF NOT EXISTS albums (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  artist_names TEXT NOT NULL,
+  album_type TEXT,
+  total_tracks INTEGER,
+  release_date TEXT
+);
+
+CREATE TABLE IF NOT EXISTS saved_albums (
+  album_id TEXT PRIMARY KEY REFERENCES albums(id),
+  added_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS playlist_tracks (

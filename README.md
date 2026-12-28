@@ -15,8 +15,9 @@ This bridges those gaps as best the public API allows.
 
 ## What it does
 
-- **Mirrors your library to SQLite.** Every playlist (id, name, owner, snapshot, track membership) and Liked Songs goes into a single `data/spotify.db` file. Backups are just a file copy.
-- **Records a changelog.** Every full sync diffs against the previous state and writes append-only events: `playlist_added`, `playlist_removed`, `playlist_renamed`, `track_added_to_playlist`, `track_removed_from_playlist`, `track_liked`, `track_unliked`.
+- **Mirrors your library to SQLite.** Every playlist (id, name, owner, snapshot, track membership), Liked Songs and saved albums goes into a single `data/spotify.db` file. Backups are just a file copy.
+- **Records a changelog.** Every full sync diffs against the previous state and writes append-only events: `playlist_added`, `playlist_removed`, `playlist_renamed`, `track_added_to_playlist`, `track_removed_from_playlist`, `track_liked`, `track_unliked`, `album_saved`, `album_unsaved`.
+- **Keeps album details.** Album artist, type (album, single, compilation), track count and release date for every track's album, so NicotinePlusWeb can rank and label albums.
 - **Approximates play counts.** Polls `/me/player/recently-played` on a schedule and accumulates a per-track count + first/last timestamps.
 - **Browses in a UI.** Dashboard, playlists list with detail view, changelog, and scheduler settings.
 

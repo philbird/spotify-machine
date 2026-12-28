@@ -2,6 +2,7 @@ import { db } from '../db/index.js';
 import { SpotifyError } from '../spotify/client.js';
 import { getAllPlaylists, getCurrentUser, getLikedTracks, getPlaylistTracks } from '../spotify/fetchers.js';
 import type { SpotifyPlaylist, SpotifyPlaylistTrackItem, SpotifyTrack } from '../spotify/types.js';
+import { backfillAlbumDetails, syncSavedAlbums, upsertAlbum, type AlbumSyncStats } from './albums.js';
 import { finishRun, startRun } from './runs.js';
 
 const LIKED_PLAYLIST_ID = '__liked__';
@@ -17,11 +18,17 @@ export async function runFullSync(opts: { force?: boolean } = {}): Promise<{ run
     tracksRemoved: 0,
     likedAdded: 0,
     likedRemoved: 0,
+    savedAlbums: 0,
+    savedAlbumsAdded: 0,
+    savedAlbumsRemoved: 0,
+    albumDetailsFilled: 0,
   };
 
   try {
     await syncPlaylists(runId, stats, opts.force === true);
     await syncLikedSongs(runId, stats);
+    Object.assign(stats, await syncSavedAlbums(runId));
+    stats.albumDetailsFilled = await backfillAlbumDetails();
     finishRun(runId, 'ok', stats);
     return { runId, stats };
   } catch (err) {
@@ -226,10 +233,11 @@ function upsertPlaylist(pl: SpotifyPlaylist): void {
 
 export function upsertTrack(t: SpotifyTrack): void {
   if (!t.id) return;
+  upsertAlbum(t.album);
   db()
     .prepare(
-      `INSERT INTO tracks (id, name, artist_names, album, duration_ms, isrc, explicit, popularity, preview_url, spotify_uri)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tracks (id, name, artist_names, album, duration_ms, isrc, explicit, popularity, preview_url, spotify_uri, album_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name,
          artist_names = excluded.artist_names,
@@ -239,7 +247,8 @@ export function upsertTrack(t: SpotifyTrack): void {
          explicit = excluded.explicit,
          popularity = excluded.popularity,
          preview_url = excluded.preview_url,
-         spotify_uri = excluded.spotify_uri`
+         spotify_uri = excluded.spotify_uri,
+         album_id = COALESCE(excluded.album_id, album_id)`
     )
     .run(
       t.id,
@@ -251,7 +260,8 @@ export function upsertTrack(t: SpotifyTrack): void {
       t.explicit ? 1 : 0,
       t.popularity ?? null,
       t.preview_url,
-      t.uri
+      t.uri,
+      t.album?.id ?? null
     );
 }
 
@@ -281,4 +291,4 @@ export type SyncStats = {
   tracksRemoved: number;
   likedAdded: number;
   likedRemoved: number;
-};
+} & AlbumSyncStats;

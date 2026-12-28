@@ -1,6 +1,7 @@
 import { getValidAccessToken } from './auth.js';
 
 const API = 'https://api.spotify.com/v1';
+const MAX_RETRY_AFTER_S = 120;
 
 export class SpotifyError extends Error {
   status: number;
@@ -29,6 +30,10 @@ export async function spotifyFetch<T>(pathOrUrl: string, init: RequestInit = {})
 
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get('retry-after') ?? '1');
+      // A used-up daily quota answers with hours; retrying only delays the failure.
+      if (retryAfter > MAX_RETRY_AFTER_S) {
+        throw new SpotifyError(429, `quota used up, Spotify says to wait ${Math.ceil(retryAfter / 60)} min`, url);
+      }
       await sleep(Math.min(retryAfter, 30) * 1000);
       attempt++;
       if (attempt > 5) throw new SpotifyError(429, 'rate limited (gave up after 5 retries)', url);

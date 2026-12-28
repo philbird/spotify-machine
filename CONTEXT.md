@@ -70,9 +70,11 @@ web/
 All tables in [src/db/schema.ts](src/db/schema.ts). Summary:
 
 - `playlists` — keyed by Spotify id. Stores `snapshot_id` so we can skip unchanged playlists on re-sync. Liked Songs is a synthetic playlist with id `__liked__` and `is_liked_songs = 1`.
-- `tracks` — keyed by Spotify id. `artist_names` is a JSON array of strings.
+- `tracks` — keyed by Spotify id. `artist_names` is a JSON array of strings. `album_id` points at `albums` (null until filled in).
+- `albums` — keyed by Spotify id: name, album artists (JSON), `album_type` (album/single/compilation), `total_tracks`, `release_date`. Written whenever a track or saved album is seen; at the end of a full sync, tracks still missing their album are filled in by re-reading playlists (max 60 requests a sync) and `/tracks?ids=` (max 5; its daily quota is only about ten requests).
+- `saved_albums` — albums saved in Your Library, with `added_at`. Mirrored on every full sync.
 - `playlist_tracks` — composite PK `(playlist_id, position)`. This handles duplicates (same track twice in one playlist at different positions). On full sync we DELETE+INSERT all rows for a changed playlist inside a transaction.
-- `changelog` — append-only event log. Event types: `playlist_added`, `playlist_removed`, `playlist_renamed`, `track_added_to_playlist`, `track_removed_from_playlist`, `track_liked`, `track_unliked`. Each row has a `sync_run_id` FK back to `sync_runs`.
+- `changelog` — append-only event log. Event types: `playlist_added`, `playlist_removed`, `playlist_renamed`, `track_added_to_playlist`, `track_removed_from_playlist`, `track_liked`, `track_unliked`, `album_saved`, `album_unsaved` (album in `details`). Each row has a `sync_run_id` FK back to `sync_runs`.
 - `play_events` — PK `(track_id, played_at)` for natural dedupe across overlapping polls.
 - `play_counts` — denormalized total + first/last timestamps. Updated incrementally inside the plays-poll transaction.
 - `sync_runs` — one row per sync attempt (`kind: 'full' | 'plays'`), with stats JSON.
