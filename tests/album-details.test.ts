@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { after, beforeEach, test } from 'node:test';
 import Database from 'better-sqlite3';
+import { afterAll, assert, beforeEach, test } from 'vitest';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-test-'));
 const file = path.join(dir, 'spotify.db');
@@ -19,7 +18,14 @@ old.exec(`CREATE TABLE tracks (id TEXT PRIMARY KEY, name TEXT NOT NULL, artist_n
 old.close();
 
 const { db, closeDb } = await import('../src/db/index.js');
-const { runFullSync } = await import('../src/sync/full.js');
+const { startFullSyncJob } = await import('../src/sync/fullSyncJob.js');
+
+async function runFullSync() {
+  const job = startFullSyncJob();
+  if (!job.started) throw new Error('a sync is already running');
+  return { stats: await job.completion };
+}
+
 db().prepare(`INSERT INTO oauth_tokens (id, access_token, refresh_token, expires_at) VALUES (1,'t','r','2999-01-01T00:00:00Z')`).run();
 
 const album = (id: string, name: string, type = 'album', total = 10) => ({ id, name, artists: [{ id: 'x', name: 'A' }], album_type: type, total_tracks: total, release_date: '1999-05' });
@@ -49,7 +55,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 
 beforeEach(() => { savedStatus = 200; tracksStatus = 200; });
-after(() => { closeDb(); fs.rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => { closeDb(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 const one = (sql: string) => db().prepare(sql).get() as Record<string, unknown>;
 
@@ -63,30 +69,30 @@ test('a used-up quota does not fail the sync and is picked up next time', async 
   const { stats } = await runFullSync();
   assert.ok(Date.now() - started < 1000, 'gave up at once instead of retrying');
   // The unchanged playlist was re-read, so its track isn't looked up by id.
-  assert.equal(stats.albumDetailsFilled, 1);
-  assert.equal(one(`SELECT album_id FROM tracks WHERE id='inpl'`).album_id, 'al3');
+  assert.strictEqual(stats.albumDetailsFilled, 1);
+  assert.strictEqual(one(`SELECT album_id FROM tracks WHERE id='inpl'`).album_id, 'al3');
   assert.ok(!lookups.includes('inpl'));
-  assert.equal(one(`SELECT status FROM sync_runs ORDER BY id DESC`).status, 'ok');
+  assert.strictEqual(one(`SELECT status FROM sync_runs ORDER BY id DESC`).status, 'ok');
 });
 
 test('old databases gain album details, for new and existing tracks', async () => {
   const { stats } = await runFullSync();
-  assert.equal(stats.albumDetailsFilled, 1);
-  assert.equal(one(`SELECT album_id FROM tracks WHERE id='liked1'`).album_id, 'al1');
+  assert.strictEqual(stats.albumDetailsFilled, 1);
+  assert.strictEqual(one(`SELECT album_id FROM tracks WHERE id='liked1'`).album_id, 'al1');
   // Filled in under our id even though Spotify answered with another one.
-  assert.equal(one(`SELECT album_id FROM tracks WHERE id='old1'`).album_id, 'al2');
-  assert.equal(one(`SELECT album_id FROM tracks WHERE id='gone'`).album_id, null);
+  assert.strictEqual(one(`SELECT album_id FROM tracks WHERE id='old1'`).album_id, 'al2');
+  assert.strictEqual(one(`SELECT album_id FROM tracks WHERE id='gone'`).album_id, null);
   assert.deepEqual(one(`SELECT album_type, total_tracks, release_date FROM albums WHERE id='al2'`), { album_type: 'compilation', total_tracks: 24, release_date: '1999-05' });
 });
 
 test('saved albums are mirrored and logged; a refusal keeps what was there', async () => {
   saved = [{ added_at: '2026-02-01', album: album('s1', 'Saved One') }, { added_at: '2026-02-02', album: album('s2', 'Saved Two') }];
-  assert.equal((await runFullSync()).stats.savedAlbumsAdded, 2);
+  assert.strictEqual((await runFullSync()).stats.savedAlbumsAdded, 2);
   saved = [saved[0]];
   const { stats } = await runFullSync();
   assert.deepEqual([stats.savedAlbums, stats.savedAlbumsAdded, stats.savedAlbumsRemoved], [1, 0, 1]);
-  assert.equal(one(`SELECT COUNT(*) AS n FROM changelog WHERE event_type='album_unsaved'`).n, 1);
+  assert.strictEqual(one(`SELECT COUNT(*) AS n FROM changelog WHERE event_type='album_unsaved'`).n, 1);
   savedStatus = 403;
   await runFullSync();
-  assert.equal(one(`SELECT COUNT(*) AS n FROM saved_albums`).n, 1);
+  assert.strictEqual(one(`SELECT COUNT(*) AS n FROM saved_albums`).n, 1);
 });
