@@ -52,6 +52,10 @@ Requires Node 20+.
 
 4. **Connect.** Open <http://localhost:5173>, click **Connect Spotify**, complete OAuth, then **Full sync now**.
 
+   **Reauthenticate** on the Sync card signs in again and replaces the stored tokens; the old ones stay in use until the new sign-in succeeds.
+
+   Both buttons work from another device (e.g. over Tailscale). Spotify only redirects to the registered `127.0.0.1` address, which a remote browser cannot reach, so the UI then asks you to copy the address Spotify sent the tab to and paste it back. A sign-in must be finished within 10 minutes.
+
 5. **Schedule it** (optional). On the Settings page, enable the scheduler. Defaults: full sync every 6 hours, plays poll every 30 minutes.
 
 ### One-shot CLI

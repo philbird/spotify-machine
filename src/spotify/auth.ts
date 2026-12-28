@@ -19,7 +19,7 @@ type SpotifyTokenResponse = {
 
 const REFRESH_SAFETY_MS = 60_000;
 
-export function authorizeUrl(state: string): string {
+export function authorizeUrl(state: string, opts: { showDialog?: boolean } = {}): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: config.spotify.clientId,
@@ -27,6 +27,9 @@ export function authorizeUrl(state: string): string {
     redirect_uri: config.spotify.redirectUri,
     state,
   });
+  // Without this Spotify skips the consent screen for an already-approved app, so a
+  // reauthentication would never show which account is being connected.
+  if (opts.showDialog) params.set('show_dialog', 'true');
   return `https://accounts.spotify.com/authorize?${params.toString()}`;
 }
 

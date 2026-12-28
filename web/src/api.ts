@@ -5,13 +5,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `${res.status}`);
+    let message = text || `${res.status}`;
+    try {
+      const body = JSON.parse(text) as { error?: unknown };
+      if (typeof body.error === 'string') message = body.error;
+    } catch {
+      // not JSON; show the body as it came
+    }
+    throw new Error(message);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
 }
 
-export type AuthStatus = { connected: boolean; user: { id: string; displayName: string | null } | null };
+export type AuthStatus = {
+  connected: boolean;
+  user: { id: string; displayName: string | null } | null;
+  /** Set when tokens are stored but Spotify could not be reached with them. */
+  error?: string;
+};
 export type Settings = { schedulerEnabled: boolean; fullSyncCron: string; playsPollCron: string };
 export type DashboardData = {
   counts: { playlists: number; tracks: number; plays: number; liked: number };
@@ -60,7 +72,10 @@ export type ChangelogRow = {
 
 export const api = {
   authStatus: () => request<AuthStatus>('/api/auth/status'),
-  loginUrl: () => request<{ url: string }>('/api/auth/login'),
+  loginUrl: (reauth = false) =>
+    request<{ url: string; redirectUri: string }>(`/api/auth/login${reauth ? '?reauth=1' : ''}`),
+  completeAuth: (redirectUrl: string) =>
+    request<{ ok: boolean }>('/api/auth/complete', { method: 'POST', body: JSON.stringify({ redirectUrl }) }),
   disconnect: () => request<{ ok: boolean }>('/api/auth/disconnect', { method: 'POST' }),
   dashboard: () => request<DashboardData>('/api/dashboard'),
   settings: () => request<Settings>('/api/settings'),
